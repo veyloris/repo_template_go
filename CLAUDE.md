@@ -29,7 +29,7 @@ digest pins, hash-pinned actions, secret and CVE scanning) are described in
   Not part of `task all`.
 - Run server locally: `./myapp serve` (port :8080, override with `MYAPP_LISTEN_ADDR`)
 - Deploy: push to `main`; [build.yml](.github/workflows/build.yml) builds + pushes to the configured registry
-- Security scans: [security.yml](.github/workflows/security.yml) runs Trivy filesystem, TruffleHog, and Zizmor on every PR (inlined, hash-pinned public scanners)
+- Security scans: [security.yml](.github/workflows/security.yml) runs Trivy filesystem, govulncheck, TruffleHog, and Zizmor on every PR (inlined, hash-pinned public scanners)
 
 ## Key Paths
 | Path | Purpose |
@@ -127,10 +127,23 @@ hand-editing is required here.
   | Workflow name | Job | File | Trigger | Target | Severity | ignore-unfixed | Red signal |
   |---|---|---|---|---|---|---|---|
   | Security Scans | Trivy Repository Scan | `.github/workflows/security.yml` | PR to main, Monday 14:00 UTC, dispatch | filesystem (`.`) | CRITICAL,HIGH | true | failed run only -- no tracking issue is opened |
+  | Security Scans | govulncheck | `.github/workflows/security.yml` | PR to main, Monday 14:00 UTC, dispatch | Go source `./...` plus stdlib at the go.mod toolchain, call-graph reachable vulns only | none (govulncheck has no severity filter; every called vuln fails) | n/a | failed `govulncheck` job; no tracking issue is opened |
 - **Ignore files:** `.trivyignore.yaml` (repo root), YAML form, wired through the
-  `trivyignores` input on the scan step.
-- **Pin locations:** `go.mod` (application dependencies). `build.yml` builds and
-  pushes but runs no Trivy scan, so no image base or tool binary is CVE-gated.
+  `trivyignores` input on the scan step. govulncheck has no ignore file.
+- **Pin locations:**
+  - Go toolchain: the `toolchain` line in `go.mod`. `build.yml` and
+    `validate.yml` build with setup-go reading it, so it is the Go version the
+    shipped binary carries (the `golang` image in `Dockerfile` is a separate
+    pin used for local docker builds). A Go standard library finding is fixed by
+    bumping this line, not a module. The `go` line is the language minimum.
+  - Go modules: `require` blocks in `go.mod`.
+  - govulncheck: the `@v1.10.0` tag in `security.yml`. The template's
+    `renovate.json` does not track it (it does not extend the aldiecards org
+    preset, and `init-template.sh` leaves it untouched), so bump it by hand;
+    a repo that extends `local>aldiecards/.github` gets it tracked by that
+    preset's govulncheck regex manager.
+  - `build.yml` builds and pushes but runs no Trivy scan, so no image base or
+    other tool binary is CVE-gated.
 - **Pre-authorized merges:** trivyignore entries, dependency bumps, and green
   Renovate PRs may be self-merged. NetworkPolicy, RBAC, and secrets are not.
 - **Repo notes:**
@@ -140,4 +153,6 @@ hand-editing is required here.
   - Scans run on `ubuntu-latest`. A repo cut from this template that adopts the
     ARC runners should change `runs-on` in `security.yml` and say so here.
   - The weekly Monday run is the one that catches newly published CVEs against
-    unchanged code; a PR run only sees the PR's own tree.
+    unchanged code; a PR run only sees the PR's own tree. This holds for
+    govulncheck too: a new standard library advisory turns the scheduled run red
+    until the `toolchain` line is bumped.

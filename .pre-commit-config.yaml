@@ -31,7 +31,7 @@ repos:
         name: "go - Lint with golangci-lint"
         # Pin to the toolchain in go.mod so the locally-built linter binary
         # is built with a Go new enough to load the project's Go version.
-        language_version: "1.26.2"
+        language_version: "1.26.11"
 
   - repo: local
     hooks:

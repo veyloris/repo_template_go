@@ -5,16 +5,22 @@ name: Security Scans
 #   - TruffleHog: secret detection on the PR diff (gitleaks runs locally
 #     via pre-commit; this is the CI gate for anyone who bypasses it)
 #   - Zizmor: GitHub Actions workflow security audit
+#   - govulncheck: vulnerabilities the Go code actually calls, standard
+#     library included, at the go.mod toolchain (Trivy fs reports module
+#     versions at CRITICAL/HIGH and does not check reachability)
 #
-# All three invoke public scanners directly (hash-pinned); no org-internal
-# reusable workflows. Note for restricted self-hosted runners
-# (Kubernetes-mode ARC): the TruffleHog action is Docker-based and will not
-# run there -- invoke the trufflehog binary directly instead.
+# All four invoke public scanners directly (hash-pinned or exact-tag
+# pinned); no org-internal reusable workflows. Note for restricted
+# self-hosted runners (Kubernetes-mode ARC): the TruffleHog action is
+# Docker-based and will not run there -- invoke the trufflehog binary
+# directly instead.
 
 # Triggers: PRs gate changes pre-merge; a merged PR's content was already
 # scanned, so there is no push trigger (each merge would pay for a second,
 # identical scan within minutes). The weekly schedule re-scans main for
-# newly published CVEs that Trivy would otherwise only catch on the next PR.
+# newly published CVEs that Trivy would otherwise only catch on the next PR;
+# for govulncheck it is also the run that catches advisories published
+# against unchanged code.
 on:
   pull_request:
     branches: [main]
@@ -50,6 +56,25 @@ jobs:
           # concatenates plain-text ignore files), so `expired_at` is honored.
           trivyignores: .trivyignore.yaml
           exit-code: "1"
+
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          # A security gate does not restore a cache that PR runs can write.
+          cache: false
+      - name: govulncheck
+        # Fails on vulnerabilities the code calls, standard library included,
+        # at the go.mod toolchain. Findings in required modules the code does
+        # not call only print. Pinned to an exact tag.
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   trufflehog:
     name: TruffleHog Secret Scan

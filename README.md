@@ -13,7 +13,7 @@ Opinionated template for Go services that ship as a container image. Stand up a 
 | Container | Multi-stage build, `gcr.io/distroless/static-debian12:nonroot`, digest-pinned |
 | Lint | [golangci-lint v2](https://golangci-lint.run) with errorlint, gosec, bodyclose, contextcheck, revive, and friends |
 | Pre-commit | gitleaks, golangci-lint, gofmt, go-mod-tidy, shellcheck, JSON-schema checks for workflows and Taskfile |
-| CI | GitHub Actions: PR validate (build / vet / test -race / lint, split into a docker-free `-short` job and a full testcontainers job), main build + push, defense-in-depth security scans (Trivy filesystem, TruffleHog, Zizmor) |
+| CI | GitHub Actions: PR validate (build / vet / test -race / lint, split into a docker-free `-short` job and a full testcontainers job), main build + push, defense-in-depth security scans (Trivy filesystem, govulncheck, TruffleHog, Zizmor) |
 | Security hygiene | `docs/operations/security.md`: the controls the scaffold ships, stated as hygiene rather than compliance claims |
 | Process scaffolding | Decision log (`docs/DECISIONS.md`), migration-plan convention with validation appendices (`docs/migrations/`), testing and database doctrine (`docs/development/`) |
 

@@ -46,7 +46,14 @@ policy is enforced through [.github/zizmor.yml](../../.github/zizmor.yml):
   add the corresponding `ref-pin` policy to `.github/zizmor.yml` and record
   the rationale here.
 
-Dependency CVEs are gated by Trivy in the same workflow. The gate's facts
+Dependency CVEs are gated by Trivy in the same workflow, and govulncheck
+checks the vulnerabilities the Go code actually calls, standard library
+included, at the `toolchain` version in `go.mod`. The two overlap on
+purpose: Trivy reads module versions and reports CRITICAL/HIGH without
+checking reachability, while govulncheck reads the Go vulnerability database,
+fails on any vulnerability the code reaches whatever its severity, and only
+prints the ones it does not reach. A standard-library finding is fixed by
+bumping the `toolchain` line, not a module. The gates' facts
 (severity, ignore file, pin locations) live in the "CVE triage manifest"
 section of [CLAUDE.md](../../CLAUDE.md), which the `/cve-ci-triage` skill
 consumes.
